@@ -1,3 +1,5 @@
+//NOTE: This file holds the gRPC server implementations
+
 package raft
 
 import (
@@ -31,12 +33,11 @@ func (node *RaftNode) RequestVote(ctx context.Context, req *proto.RequestVoteReq
 	// 2. MUST update term & step down if the candidate is found to be having a higher term than the follower ndoe
 	if req.Term > node.currentTerm {
 		node.currentTerm = req.Term
+		// update the resp.term as well since it was earlier initialized with the node.currentTerm
+		resp.Term = node.currentTerm
 		node.votedFor = ""
 		node.role = Follower
 	}
-
-	// ensure the response's term is updates with the node's term so that in cases where it's getting rejected it sends the updated term as well
-	resp.Term = node.currentTerm
 
 	followerLastLogIndex, followerLastLogTerm := node.getLastLogIndexAndTerm()
 

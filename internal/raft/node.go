@@ -1,3 +1,5 @@
+//NOTE: This file holds the implementations for the server states , constructor function , and the main event loop
+
 package raft
 
 import (
