@@ -51,6 +51,14 @@ func (node *RaftNode) RequestVote(ctx context.Context, req *proto.RequestVoteReq
 	if node.votedFor == "" || node.votedFor == req.CandidateId {
 		node.votedFor = req.CandidateId
 		resp.VoteGranted = true
+
+		// reset the election timer when we vote for someone
+
+		select {
+		case node.resetTimerChan <- struct{}{}:
+		default:
+		}
+
 		return resp, nil
 	}
 
