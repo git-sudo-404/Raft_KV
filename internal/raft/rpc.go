@@ -33,7 +33,6 @@ func (node *RaftNode) RequestVote(ctx context.Context, req *proto.RequestVoteReq
 		node.currentTerm = req.Term
 		node.votedFor = ""
 		node.role = Follower
-		resp.Term = node.currentTerm
 	}
 
 	// ensure the response's term is updates with the node's term so that in cases where it's getting rejected it sends the updated term as well
