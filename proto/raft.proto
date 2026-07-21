@@ -1,10 +1,15 @@
 syntax = "proto3";
 package raft;
 
-service Consensus {
+option go_package = "github.com/git-sudo-404/Raft_KV/proto";
+
+// NOTE: Always remember only write proto for whichever get's sent n recieved
+// via the network , for the other node states anol manage them in the nodes
+// internally
+
+service Raft {
   rpc RequestVote(RequestVoteRequest) returns (RequestVoteResponse);
   rpc AppendEntries(AppendEntriesRequest) returns (AppendEntriesResponse);
-  rpc InstallSnapshot(InstallSnapshotRequest) returns (InstallSnapshotResponse);
 }
 
 message LogEntry {
