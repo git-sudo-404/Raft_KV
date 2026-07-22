@@ -1,4 +1,4 @@
-//NOTE: This file holds the implementations for the server states , constructor function , and the main event loop
+//NOTE: This file holds the implementations for the server states , constructor function , and the main event looo
 
 package raft
 
