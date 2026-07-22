@@ -66,3 +66,66 @@ func (node *RaftNode) RequestVote(ctx context.Context, req *proto.RequestVoteReq
 	return resp, nil
 
 }
+
+func (node *RaftNode) AppendEntries(ctx context.Context, req *proto.AppendEntriesRequest) (*proto.AppendEntriesResponse, error) {
+
+	node.mu.Lock()
+	defer node.mu.Unlock()
+
+	resp := &proto.AppendEntriesResponse{
+		Term:    node.currentTerm,
+		Success: false,
+	}
+
+	if req.Term < node.currentTerm {
+		return resp, nil
+	}
+
+	// moved the election timer reset after the term check to avoid considering the AppendEntries() from stale leaders who come back after a network partition
+
+	select {
+	case node.resetTimerChan <- struct{}{}:
+	default:
+	}
+
+	// Step down logic , incase the AppendEntries() req has a higher term than the current node
+
+	if (node.role == Leader || node.role == Candidate) && req.Term > node.currentTerm {
+		node.role = Follower
+		node.currentTerm = req.Term
+	}
+
+	if len(node.log) < int(req.PrevLogIndex) { // since raft's log index 0 means no log yet , and 1 means there's one log
+		// so which means , raft's log index 1 -> Go's log index 0
+		// basically , raft's logIndex represents the len
+		return resp, nil
+	}
+
+	if req.PrevLogIndex > 0 && node.log[req.PrevLogIndex-1].Term != req.PrevLogTerm {
+		// truncation will be handled when the logIndex matches correctly
+		return resp, nil
+	}
+
+	// the above cases ensure the exising last log entry's logIndex & termNumber matches with the req
+
+	// truncate the log at the PrevLogIndex to ensure that we don't append the entries again n again for the retries as well
+
+	// also only truncate and append if there are new Entries , don't truncate for heartbeats anol
+
+	if len(req.Entries) > 0 {
+		afterDeletionLog := node.log[:req.PrevLogIndex]
+		afterDeletionLog = append(afterDeletionLog, req.Entries...)
+		node.log = afterDeletionLog
+	}
+
+	// commitIndex should always only move forward
+	if req.LeaderCommit > node.commitIndex {
+		newCommitIndex := min(int(req.LeaderCommit), len(node.log))
+		node.commitIndex = uint64(newCommitIndex)
+	}
+
+	resp.Success = true
+
+	return resp, nil
+
+}
