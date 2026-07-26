@@ -218,7 +218,7 @@ func (node *RaftNode) handlePeerClientAppendEntries(peer *PeerClient) {
 		node.nextIndex[peer.id] = node.nextIndex[peer.id] - 1
 	} else {
 		to_add := int(appentEntriesRequest.PrevLogIndex) + len(appentEntriesRequest.Entries)
-		if to_add > node.nextIndex[peer.id] {
+		if to_add > node.matchIndex[peer.id] {
 			node.matchIndex[peer.id] = to_add
 		}
 		node.nextIndex[peer.id] = node.matchIndex[peer.id] + 1
