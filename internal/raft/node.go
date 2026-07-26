@@ -39,7 +39,12 @@ type RaftNode struct {
 	lastApplied uint64
 
 	peers          map[string]*PeerClient
-	resetTimerChan chan struct{}
+	resetTimerChan chan struct{} // election starts in case nothing was put in this channel for the electionTimeout amount of time
+	leaderChan     chan struct{} // whenever smtng gets added to this chan , it means that the node has become a leader
+
+	// maps to store the follower node's log indices
+	nextIndex  map[string]int
+	matchIndex map[string]int
 }
 
 // NewRaftNode initializes and returns a new Raft node starting as a Follower.
@@ -52,6 +57,7 @@ func NewRaftNode() *RaftNode {
 		log:            make([]*proto.LogEntry, 0),
 		peers:          peers, // this one comes from the main.go
 		resetTimerChan: make(chan struct{}, 1),
+		leaderChan:     make(chan struct{}, 1),
 	}
 }
 
