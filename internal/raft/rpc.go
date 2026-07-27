@@ -89,10 +89,13 @@ func (node *RaftNode) AppendEntries(ctx context.Context, req *proto.AppendEntrie
 	}
 
 	// Step down logic , incase the AppendEntries() req has a higher term than the current node
+	// applies to all roles, not just Leader/Candidate - a Follower on a stale term must adopt it too
 
-	if (node.role == Leader || node.role == Candidate) && req.Term > node.currentTerm {
+	if req.Term > node.currentTerm {
 		node.role = Follower
 		node.currentTerm = req.Term
+		node.votedFor = ""
+		resp.Term = node.currentTerm
 	}
 
 	if len(node.log) < int(req.PrevLogIndex) { // since raft's log index 0 means no log yet , and 1 means there's one log
