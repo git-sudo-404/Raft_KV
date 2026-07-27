@@ -47,6 +47,9 @@ func (node *RaftNode) Execute(ctx context.Context, req *proto.ClientRequest) (*p
 	}
 	node.log = append(node.log, entry)
 	targetIndex := entry.Index
+
+	// PERSIST: Log was updated
+	_ = node.savePersistentState()
 	node.mu.Unlock()
 
 	// 4. Trigger replication immediately across followers

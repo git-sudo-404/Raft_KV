@@ -22,8 +22,8 @@ func (node *RaftNode) handlePeerClientRequestVote(peer *PeerClient, votes *int, 
 		node.role = Follower
 		node.currentTerm = resp.Term
 		node.votedFor = ""
+		_ = node.savePersistentState() // PERSIST: Term and VotedFor updated
 
-		// Wake up the event loop as the node steps down from the Leader role
 		select {
 		case node.resetTimerChan <- struct{}{}:
 		default:
@@ -34,18 +34,15 @@ func (node *RaftNode) handlePeerClientRequestVote(peer *PeerClient, votes *int, 
 	if resp.VoteGranted && resp.Term == node.currentTerm {
 		*votes += 1
 
-		// peers does not include the current node, so total nodes = len(peers) + 1
 		totalNodes := len(node.peers) + 1
 		if *votes > totalNodes/2 && node.role == Candidate {
 			node.role = Leader
 
-			// Trigger the appendEntries heartbeat loop
 			select {
 			case node.leaderChan <- struct{}{}:
 			default:
 			}
 
-			// Make the volatile maps to store nextIndex & matchIndex
 			node.nextIndex = make(map[string]int)
 			node.matchIndex = make(map[string]int)
 
@@ -63,9 +60,10 @@ func (node *RaftNode) startElection() {
 	node.role = Candidate
 	node.currentTerm += 1
 	node.votedFor = node.id
+	_ = node.savePersistentState() // PERSIST: Term and VotedFor updated
 
 	lastLogIndex, lastLogTerm := node.getLastLogIndexAndTerm()
-	votes := 1 // starts at 1 accounting for self
+	votes := 1
 
 	requestVoteRequest := &proto.RequestVoteRequest{
 		Term:         node.currentTerm,
@@ -87,7 +85,7 @@ func (node *RaftNode) RunElectionTimer() {
 		node.mu.Unlock()
 
 		if role == Leader {
-			<-node.resetTimerChan // Blocks with 0% CPU usage while Leader
+			<-node.resetTimerChan
 			continue
 		}
 

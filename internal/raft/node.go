@@ -3,8 +3,10 @@
 package raft
 
 import (
-	"github.com/git-sudo-404/Raft_KV/proto"
+	"log"
 	"sync"
+
+	"github.com/git-sudo-404/Raft_KV/proto"
 )
 
 type Role int
@@ -53,9 +55,8 @@ type RaftNode struct {
 }
 
 // NewRaftNode initializes and returns a new Raft node starting as a Follower.
-
 func NewRaftNode(id string, peers map[string]*PeerClient) *RaftNode {
-	return &RaftNode{
+	node := &RaftNode{
 		id:             id,
 		role:           Follower,
 		currentTerm:    0,
@@ -67,10 +68,16 @@ func NewRaftNode(id string, peers map[string]*PeerClient) *RaftNode {
 		commitChan:     make(chan struct{}, 1),
 		KVStore:        make(map[string]string),
 	}
+
+	// Load persistent state before joining the cluster
+	if err := node.loadPersistentState(); err != nil {
+		log.Printf("[Node %s] Failed to load persistent state: %v", id, err)
+	}
+
+	return node
 }
 
 func (node *RaftNode) getLastLogIndexAndTerm() (uint64, uint64) {
-
 	if len(node.log) == 0 {
 		return 0, 0
 	}
@@ -79,5 +86,4 @@ func (node *RaftNode) getLastLogIndexAndTerm() (uint64, uint64) {
 	var lastLogTerm = node.log[lastLogIndex-1].Term // Go index is 0 - based
 
 	return lastLogIndex, lastLogTerm
-
 }
