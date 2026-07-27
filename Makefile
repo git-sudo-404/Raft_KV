@@ -21,3 +21,7 @@ new_node:
 	fi
 	@echo "Starting node$(PORT_ARG) on port $(PORT_ARG)..."
 	go run main.go -id=node$(PORT_ARG) -port=$(PORT_ARG) -peers="$(PEERS)"
+
+.PHONY: test_cluster
+test_cluster:
+	go test -v -run TestRaftClusterWithChaosAndFileCommands cluster_test.go
