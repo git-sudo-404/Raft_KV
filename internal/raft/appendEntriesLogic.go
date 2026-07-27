@@ -15,8 +15,8 @@ func (node *RaftNode) handlePeerClientAppendEntries(peer *PeerClient) {
 	var prevLogIndex uint64 = 0
 	var prevLogTerm uint64 = 0
 
-	if node.nextIndex[peer.id] > 1 {
-		prevLogIndex = uint64(node.nextIndex[peer.id] - 1)
+	if node.nextIndex[peer.ID] > 1 {
+		prevLogIndex = uint64(node.nextIndex[peer.ID] - 1)
 		prevLogTerm = uint64(node.log[prevLogIndex-1].Term)
 	}
 
@@ -30,7 +30,7 @@ func (node *RaftNode) handlePeerClientAppendEntries(peer *PeerClient) {
 	}
 	node.mu.Unlock()
 
-	resp, err := peer.client.AppendEntries(ctx, appentEntriesRequest)
+	resp, err := peer.Client.AppendEntries(ctx, appentEntriesRequest)
 	if err != nil {
 		return
 	}
@@ -46,19 +46,19 @@ func (node *RaftNode) handlePeerClientAppendEntries(peer *PeerClient) {
 	}
 
 	if !resp.Success {
-		node.nextIndex[peer.id] = node.nextIndex[peer.id] - 1
+		node.nextIndex[peer.ID] = node.nextIndex[peer.ID] - 1
 	} else {
 		// FIXED: Properly update matchIndex first
 		matchVal := int(appentEntriesRequest.PrevLogIndex) + len(appentEntriesRequest.Entries)
-		if matchVal > node.matchIndex[peer.id] {
-			node.matchIndex[peer.id] = matchVal
+		if matchVal > node.matchIndex[peer.ID] {
+			node.matchIndex[peer.ID] = matchVal
 		}
-		node.nextIndex[peer.id] = node.matchIndex[peer.id] + 1
+		node.nextIndex[peer.ID] = node.matchIndex[peer.ID] + 1
 		node.tryAdvanceCommitIndex()
 	}
 }
 
-func (node *RaftNode) startAppendEntries() {
+func (node *RaftNode) StartAppendEntries() {
 	for _, peer := range node.peers {
 		go node.handlePeerClientAppendEntries(peer)
 	}
@@ -75,12 +75,12 @@ func (node *RaftNode) startAppenEntriesHeartBeat() {
 		}
 
 		heartbeatTimeout := time.Duration(50 * time.Millisecond)
-		node.startAppendEntries()
+		node.StartAppendEntries()
 		time.Sleep(heartbeatTimeout)
 	}
 }
 
-func (node *RaftNode) pollNodeRoleChangeToLeader() {
+func (node *RaftNode) PollNodeRoleChangeToLeader() {
 	for {
 		select {
 		case <-node.leaderChan:

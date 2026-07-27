@@ -11,7 +11,7 @@ func (node *RaftNode) handlePeerClientRequestVote(peer *PeerClient, votes *int, 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 
-	resp, err := peer.client.RequestVote(ctx, requestVoteRequest)
+	resp, err := peer.Client.RequestVote(ctx, requestVoteRequest)
 	if err != nil {
 		return
 	}
@@ -52,7 +52,7 @@ func (node *RaftNode) handlePeerClientRequestVote(peer *PeerClient, votes *int, 
 			lastLogIndex, _ := node.getLastLogIndexAndTerm()
 
 			for _, p := range node.peers {
-				node.nextIndex[p.id] = int(lastLogIndex + 1)
+				node.nextIndex[p.ID] = int(lastLogIndex + 1)
 			}
 		}
 	}
@@ -80,7 +80,7 @@ func (node *RaftNode) startElection() {
 	node.mu.Unlock()
 }
 
-func (node *RaftNode) runElectionTimer() {
+func (node *RaftNode) RunElectionTimer() {
 	for {
 		node.mu.Lock()
 		role := node.role

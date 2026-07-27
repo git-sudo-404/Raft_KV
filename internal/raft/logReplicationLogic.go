@@ -22,7 +22,7 @@ func (node *RaftNode) tryAdvanceCommitIndex() {
 	matchIndexList = append(matchIndexList, int(lastLogIndex))
 
 	for _, peer := range node.peers {
-		if idx, exists := node.matchIndex[peer.id]; exists {
+		if idx, exists := node.matchIndex[peer.ID]; exists {
 			matchIndexList = append(matchIndexList, idx)
 		} else {
 			matchIndexList = append(matchIndexList, 0)
@@ -48,7 +48,7 @@ func (node *RaftNode) tryAdvanceCommitIndex() {
 	}
 }
 
-func (node *RaftNode) startApplying() {
+func (node *RaftNode) StartApplying() {
 	for {
 		select {
 		case <-node.commitChan:

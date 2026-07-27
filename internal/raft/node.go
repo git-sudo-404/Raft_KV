@@ -16,9 +16,9 @@ const (
 )
 
 type PeerClient struct {
-	id     string
-	addr   string
-	client proto.RaftClient
+	ID     string
+	Addr   string
+	Client proto.RaftClient
 }
 
 type RaftNode struct {
@@ -54,8 +54,9 @@ type RaftNode struct {
 
 // NewRaftNode initializes and returns a new Raft node starting as a Follower.
 
-func NewRaftNode(peers map[string]*PeerClient) *RaftNode {
+func NewRaftNode(id string, peers map[string]*PeerClient) *RaftNode {
 	return &RaftNode{
+		id:             id,
 		role:           Follower,
 		currentTerm:    0,
 		votedFor:       "",
