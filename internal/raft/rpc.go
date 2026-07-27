@@ -78,11 +78,15 @@ func (node *RaftNode) AppendEntries(ctx context.Context, req *proto.AppendEntrie
 	default:
 	}
 
-	// Step down logic
-	if (node.role == Leader || node.role == Candidate) && req.Term > node.currentTerm {
+	// Step down logic , incase the AppendEntries() req has a higher term than the current node
+	// applies to all roles, not just Leader/Candidate - a Follower on a stale term must adopt it too
+
+	if req.Term > node.currentTerm {
 		node.role = Follower
 		node.currentTerm = req.Term
-		_ = node.savePersistentState() // PERSIST: Term updated
+		node.votedFor = ""
+		resp.Term = node.currentTerm
+		_ = node.savePersistentState() // PERSIST: Term and VotedFor updated
 	}
 
 	if len(node.log) < int(req.PrevLogIndex) {

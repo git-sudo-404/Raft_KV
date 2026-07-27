@@ -38,7 +38,7 @@ func (node *RaftNode) handlePeerClientAppendEntries(peer *PeerClient) {
 	node.mu.Lock()
 	defer node.mu.Unlock()
 
-	if resp.Term >= node.currentTerm {
+	if resp.Term > node.currentTerm {
 		node.role = Follower
 		node.currentTerm = resp.Term
 		node.votedFor = ""
