@@ -1,42 +1,43 @@
 syntax = "proto3";
-package raft;
 
-option go_package = "github.com/git-sudo-404/Raft_KV/proto";
-
-// NOTE: Always remember only write proto for whichever get's sent n recieved
-// via the network , for the other node states anol manage them in the nodes
-// internally
+package proto;
+option go_package = "./proto";
 
 service Raft {
+  // Consensus RPCs
   rpc RequestVote(RequestVoteRequest) returns (RequestVoteResponse);
   rpc AppendEntries(AppendEntriesRequest) returns (AppendEntriesResponse);
+
+  // Client API RPCs
+  rpc Execute(ClientRequest) returns (ClientResponse);
+  rpc Get(GetRequest) returns (GetResponse);
 }
 
 message LogEntry {
   uint64 term = 1;
-  bytes command = 2; // Using bytes since they are more efficient for arbitrary
-                     // data and flexible for different command types
+  uint64 index = 2;
+  bytes command = 3;
 }
 
 message RequestVoteRequest {
   uint64 term = 1;
-  string candidateId = 2;
-  uint64 lastLogIndex = 3;
-  uint64 lastLogTerm = 4;
+  string candidate_id = 2;
+  uint64 last_log_index = 3;
+  uint64 last_log_term = 4;
 }
 
 message RequestVoteResponse {
   uint64 term = 1;
-  bool voteGranted = 2;
+  bool vote_granted = 2;
 }
 
 message AppendEntriesRequest {
   uint64 term = 1;
-  string leaderId = 2;
-  uint64 prevLogIndex = 3;
-  uint64 prevLogTerm = 4;
+  string leader_id = 2;
+  uint64 prev_log_index = 3;
+  uint64 prev_log_term = 4;
   repeated LogEntry entries = 5;
-  uint64 leaderCommit = 6;
+  uint64 leader_commit = 6;
 }
 
 message AppendEntriesResponse {
@@ -44,5 +45,23 @@ message AppendEntriesResponse {
   bool success = 2;
 }
 
-// NOTE: need to add InstallSnapshotRequest and InstallSnapshotResponse messages
-// for snapshotting support
+message ClientRequest {
+  string op = 1;
+  string key = 2;
+  string value = 3;
+}
+
+message ClientResponse {
+  bool success = 1;
+  string leader_id = 2;
+  string error_message = 3;
+}
+
+message GetRequest { string key = 1; }
+
+message GetResponse {
+  bool success = 1;
+  string value = 2;
+  string leader_id = 3;
+  string error_message = 4;
+}
