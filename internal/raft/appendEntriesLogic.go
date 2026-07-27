@@ -42,13 +42,13 @@ func (node *RaftNode) handlePeerClientAppendEntries(peer *PeerClient) {
 		node.role = Follower
 		node.currentTerm = resp.Term
 		node.votedFor = ""
+		_ = node.savePersistentState() // PERSIST: Term and VotedFor updated
 		return
 	}
 
 	if !resp.Success {
 		node.nextIndex[peer.ID] = node.nextIndex[peer.ID] - 1
 	} else {
-		// FIXED: Properly update matchIndex first
 		matchVal := int(appentEntriesRequest.PrevLogIndex) + len(appentEntriesRequest.Entries)
 		if matchVal > node.matchIndex[peer.ID] {
 			node.matchIndex[peer.ID] = matchVal
