@@ -15,7 +15,7 @@ func (node *RaftNode) Execute(ctx context.Context, req *proto.ClientRequest) (*p
 
 	// 1. Redirection check: Reject if this node is not the Leader
 	if node.role != Leader {
-		leaderID := node.votedFor // Or track the current known leader ID
+		leaderID := node.leaderId // Return the actual tracked leader ID
 		node.mu.Unlock()
 		return &proto.ClientResponse{
 			Success:      false,
@@ -48,7 +48,6 @@ func (node *RaftNode) Execute(ctx context.Context, req *proto.ClientRequest) (*p
 	node.log = append(node.log, entry)
 	targetIndex := entry.Index
 
-	// PERSIST: Log was updated
 	_ = node.savePersistentState()
 	node.mu.Unlock()
 
@@ -85,7 +84,7 @@ func (node *RaftNode) Execute(ctx context.Context, req *proto.ClientRequest) (*p
 func (node *RaftNode) Get(ctx context.Context, req *proto.GetRequest) (*proto.GetResponse, error) {
 	node.mu.Lock()
 	if node.role != Leader {
-		leaderID := node.votedFor
+		leaderID := node.leaderId // Return the actual tracked leader ID
 		node.mu.Unlock()
 		return &proto.GetResponse{
 			Success:      false,

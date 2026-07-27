@@ -1,5 +1,3 @@
-//NOTE: This file holds the implementations for the server states , constructor function , and the main event looo
-
 package raft
 
 import (
@@ -39,6 +37,7 @@ type RaftNode struct {
 	role        Role
 	commitIndex uint64
 	lastApplied uint64
+	leaderId    string
 
 	peers          map[string]*PeerClient
 	resetTimerChan chan struct{} // election starts in case nothing was put in this channel for the electionTimeout amount of time

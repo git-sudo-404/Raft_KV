@@ -1,5 +1,3 @@
-//NOTE: This file holds the gRPC server implementations
-
 package raft
 
 import (
@@ -72,6 +70,8 @@ func (node *RaftNode) AppendEntries(ctx context.Context, req *proto.AppendEntrie
 	if req.Term < node.currentTerm {
 		return resp, nil
 	}
+
+	node.leaderId = req.LeaderId
 
 	select {
 	case node.resetTimerChan <- struct{}{}:
