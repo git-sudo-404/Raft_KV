@@ -19,10 +19,11 @@ import (
 const _ = grpc.SupportPackageIsVersion7
 
 const (
-	Raft_RequestVote_FullMethodName   = "/proto.Raft/RequestVote"
-	Raft_AppendEntries_FullMethodName = "/proto.Raft/AppendEntries"
-	Raft_Execute_FullMethodName       = "/proto.Raft/Execute"
-	Raft_Get_FullMethodName           = "/proto.Raft/Get"
+	Raft_RequestVote_FullMethodName     = "/proto.Raft/RequestVote"
+	Raft_AppendEntries_FullMethodName   = "/proto.Raft/AppendEntries"
+	Raft_InstallSnapshot_FullMethodName = "/proto.Raft/InstallSnapshot"
+	Raft_Execute_FullMethodName         = "/proto.Raft/Execute"
+	Raft_Get_FullMethodName             = "/proto.Raft/Get"
 )
 
 // RaftClient is the client API for Raft service.
@@ -32,6 +33,7 @@ type RaftClient interface {
 	// Consensus RPCs
 	RequestVote(ctx context.Context, in *RequestVoteRequest, opts ...grpc.CallOption) (*RequestVoteResponse, error)
 	AppendEntries(ctx context.Context, in *AppendEntriesRequest, opts ...grpc.CallOption) (*AppendEntriesResponse, error)
+	InstallSnapshot(ctx context.Context, in *InstallSnapshotRequest, opts ...grpc.CallOption) (*InstallSnapshotResponse, error)
 	// Client API RPCs
 	Execute(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*ClientResponse, error)
 	Get(ctx context.Context, in *GetRequest, opts ...grpc.CallOption) (*GetResponse, error)
@@ -63,6 +65,15 @@ func (c *raftClient) AppendEntries(ctx context.Context, in *AppendEntriesRequest
 	return out, nil
 }
 
+func (c *raftClient) InstallSnapshot(ctx context.Context, in *InstallSnapshotRequest, opts ...grpc.CallOption) (*InstallSnapshotResponse, error) {
+	out := new(InstallSnapshotResponse)
+	err := c.cc.Invoke(ctx, Raft_InstallSnapshot_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *raftClient) Execute(ctx context.Context, in *ClientRequest, opts ...grpc.CallOption) (*ClientResponse, error) {
 	out := new(ClientResponse)
 	err := c.cc.Invoke(ctx, Raft_Execute_FullMethodName, in, out, opts...)
@@ -88,6 +99,7 @@ type RaftServer interface {
 	// Consensus RPCs
 	RequestVote(context.Context, *RequestVoteRequest) (*RequestVoteResponse, error)
 	AppendEntries(context.Context, *AppendEntriesRequest) (*AppendEntriesResponse, error)
+	InstallSnapshot(context.Context, *InstallSnapshotRequest) (*InstallSnapshotResponse, error)
 	// Client API RPCs
 	Execute(context.Context, *ClientRequest) (*ClientResponse, error)
 	Get(context.Context, *GetRequest) (*GetResponse, error)
@@ -103,6 +115,9 @@ func (UnimplementedRaftServer) RequestVote(context.Context, *RequestVoteRequest)
 }
 func (UnimplementedRaftServer) AppendEntries(context.Context, *AppendEntriesRequest) (*AppendEntriesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AppendEntries not implemented")
+}
+func (UnimplementedRaftServer) InstallSnapshot(context.Context, *InstallSnapshotRequest) (*InstallSnapshotResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method InstallSnapshot not implemented")
 }
 func (UnimplementedRaftServer) Execute(context.Context, *ClientRequest) (*ClientResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Execute not implemented")
@@ -159,6 +174,24 @@ func _Raft_AppendEntries_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Raft_InstallSnapshot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InstallSnapshotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RaftServer).InstallSnapshot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Raft_InstallSnapshot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RaftServer).InstallSnapshot(ctx, req.(*InstallSnapshotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Raft_Execute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ClientRequest)
 	if err := dec(in); err != nil {
@@ -209,6 +242,10 @@ var Raft_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AppendEntries",
 			Handler:    _Raft_AppendEntries_Handler,
+		},
+		{
+			MethodName: "InstallSnapshot",
+			Handler:    _Raft_InstallSnapshot_Handler,
 		},
 		{
 			MethodName: "Execute",

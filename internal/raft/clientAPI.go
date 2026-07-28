@@ -9,13 +9,11 @@ import (
 	"github.com/git-sudo-404/Raft_KV/proto"
 )
 
-// Execute handles write operations (SET, DELETE) from clients.
 func (node *RaftNode) Execute(ctx context.Context, req *proto.ClientRequest) (*proto.ClientResponse, error) {
 	node.mu.Lock()
 
-	// 1. Redirection check: Reject if this node is not the Leader
 	if node.role != Leader {
-		leaderID := node.leaderId // Return the actual tracked leader ID
+		leaderID := node.leaderId
 		node.mu.Unlock()
 		return &proto.ClientResponse{
 			Success:      false,
@@ -24,7 +22,6 @@ func (node *RaftNode) Execute(ctx context.Context, req *proto.ClientRequest) (*p
 		}, nil
 	}
 
-	// 2. Format client payload into JSON bytes
 	cmd := ClientCommand{
 		Op:    req.Op,
 		Key:   req.Key,
@@ -39,22 +36,20 @@ func (node *RaftNode) Execute(ctx context.Context, req *proto.ClientRequest) (*p
 		}, nil
 	}
 
-	// 3. Append command to leader's log
+	// Calculate absolute index using sliding window
+	targetIndex := node.lastIncludedIndex + uint64(len(node.log)+1)
 	entry := &proto.LogEntry{
 		Term:    node.currentTerm,
-		Index:   uint64(len(node.log) + 1),
+		Index:   targetIndex,
 		Command: cmdBytes,
 	}
 	node.log = append(node.log, entry)
-	targetIndex := entry.Index
 
 	_ = node.savePersistentState()
 	node.mu.Unlock()
 
-	// 4. Trigger replication immediately across followers
 	go node.StartAppendEntries()
 
-	// 5. Wait for state machine to apply this entry (or timeout)
 	timeout := time.After(3 * time.Second)
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
@@ -80,11 +75,10 @@ func (node *RaftNode) Execute(ctx context.Context, req *proto.ClientRequest) (*p
 	}
 }
 
-// Get handles read operations from clients.
 func (node *RaftNode) Get(ctx context.Context, req *proto.GetRequest) (*proto.GetResponse, error) {
 	node.mu.Lock()
 	if node.role != Leader {
-		leaderID := node.leaderId // Return the actual tracked leader ID
+		leaderID := node.leaderId
 		node.mu.Unlock()
 		return &proto.GetResponse{
 			Success:      false,
@@ -94,7 +88,6 @@ func (node *RaftNode) Get(ctx context.Context, req *proto.GetRequest) (*proto.Ge
 	}
 	node.mu.Unlock()
 
-	// Direct read from local state machine KV store
 	node.KVMutex.Lock()
 	val, exists := node.KVStore[req.Key]
 	node.KVMutex.Unlock()
