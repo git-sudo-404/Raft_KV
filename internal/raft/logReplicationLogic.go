@@ -8,11 +8,10 @@ import (
 	"github.com/git-sudo-404/Raft_KV/proto"
 )
 
-// ClientCommand defines the structure for client operations packed into LogEntry.Command
 type ClientCommand struct {
-	Op    string `json:"op"` // e.g., "SET" or "DELETE"
+	Op    string `json:"op"`
 	Key   string `json:"key"`
-	Value string `json:"value"` // optional for DELETE
+	Value string `json:"value"`
 }
 
 func (node *RaftNode) tryAdvanceCommitIndex() {
@@ -36,10 +35,9 @@ func (node *RaftNode) tryAdvanceCommitIndex() {
 	medianMatchIndex := matchIndexList[len(matchIndexList)/2]
 
 	if medianMatchIndex > 0 && medianMatchIndex > int(node.commitIndex) {
-		if node.log[medianMatchIndex-1].Term == node.currentTerm {
+		if node.getLogTerm(uint64(medianMatchIndex)) == node.currentTerm {
 			node.commitIndex = uint64(medianMatchIndex)
 
-			// Trigger the state machine worker to apply newly committed entries
 			select {
 			case node.commitChan <- struct{}{}:
 			default:
@@ -50,25 +48,32 @@ func (node *RaftNode) tryAdvanceCommitIndex() {
 
 func (node *RaftNode) StartApplying() {
 	for {
-		select {
-		case <-node.commitChan:
-			node.mu.Lock()
-			if node.commitIndex > node.lastApplied {
-				node.KVMutex.Lock()
-				for i := node.lastApplied + 1; i <= node.commitIndex; i++ {
-					node.processCommand(node.log[i-1])
-					node.lastApplied = i
+		<-node.commitChan
+		node.mu.Lock()
+		if node.commitIndex > node.lastApplied {
+			node.KVMutex.Lock()
+			for i := node.lastApplied + 1; i <= node.commitIndex; i++ {
+				// Only process if it's currently in the log (not snapshotted)
+				if i > node.lastIncludedIndex {
+					sliceIdx := i - node.lastIncludedIndex - 1
+					node.processCommand(node.log[sliceIdx])
 				}
-				node.KVMutex.Unlock()
+				node.lastApplied = i
 			}
-			node.mu.Unlock()
+			node.KVMutex.Unlock()
 		}
+
+		// Log Compaction Trigger: Truncate log when it gets large
+		if len(node.log) > 100 {
+			node.takeSnapshot()
+		}
+		node.mu.Unlock()
 	}
 }
 
 func (node *RaftNode) processCommand(logEntry *proto.LogEntry) {
 	if len(logEntry.Command) == 0 {
-		return // Skip empty entries (like pure heartbeats)
+		return
 	}
 
 	var cmd ClientCommand

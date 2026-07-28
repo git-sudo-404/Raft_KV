@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"github.com/git-sudo-404/Raft_KV/proto" 
 )
 
 type PersistentState struct {
-	CurrentTerm uint64            `json:"current_term"`
-	VotedFor    string            `json:"voted_for"`
-	Log         []json.RawMessage `json:"log"`
+	CurrentTerm       uint64            `json:"current_term"`
+	VotedFor          string            `json:"voted_for"`
+	Log               []json.RawMessage `json:"log"`
+	LastIncludedIndex uint64            `json:"last_included_index"`
+	LastIncludedTerm  uint64            `json:"last_included_term"`
+	Snapshot          []byte            `json:"snapshot"`
 }
 
 func (n *RaftNode) persistPath() string {
@@ -19,8 +23,6 @@ func (n *RaftNode) persistPath() string {
 }
 
 func (n *RaftNode) savePersistentState() error {
-	// LOCK REMOVED: Caller is expected to hold n.mu.Lock()
-
 	logData, err := json.Marshal(n.log)
 	if err != nil {
 		return err
@@ -31,10 +33,18 @@ func (n *RaftNode) savePersistentState() error {
 		return err
 	}
 
+	// Capture state machine
+	n.KVMutex.Lock()
+	kvData, _ := json.Marshal(n.KVStore)
+	n.KVMutex.Unlock()
+
 	state := PersistentState{
-		CurrentTerm: n.currentTerm,
-		VotedFor:    n.votedFor,
-		Log:         rawLog,
+		CurrentTerm:       n.currentTerm,
+		VotedFor:          n.votedFor,
+		Log:               rawLog,
+		LastIncludedIndex: n.lastIncludedIndex,
+		LastIncludedTerm:  n.lastIncludedTerm,
+		Snapshot:          kvData,
 	}
 
 	data, err := json.MarshalIndent(state, "", "  ")
@@ -52,8 +62,6 @@ func (n *RaftNode) savePersistentState() error {
 }
 
 func (n *RaftNode) loadPersistentState() error {
-	// LOCK REMOVED: Caller is expected to hold n.mu.Lock() (or be initializing)
-
 	path := n.persistPath()
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
@@ -71,6 +79,8 @@ func (n *RaftNode) loadPersistentState() error {
 
 	n.currentTerm = state.CurrentTerm
 	n.votedFor = state.VotedFor
+	n.lastIncludedIndex = state.LastIncludedIndex
+	n.lastIncludedTerm = state.LastIncludedTerm
 
 	if len(state.Log) > 0 {
 		logData, err := json.Marshal(state.Log)
@@ -81,7 +91,18 @@ func (n *RaftNode) loadPersistentState() error {
 			return err
 		}
 	} else {
-		n.log = nil
+		n.log = make([]*proto.LogEntry, 0)
+	}
+
+	// Restore snapshot into KVStore if it exists
+	if len(state.Snapshot) > 0 {
+		n.KVMutex.Lock()
+		_ = json.Unmarshal(state.Snapshot, &n.KVStore)
+		n.KVMutex.Unlock()
+
+		// Catch up pointers
+		n.lastApplied = n.lastIncludedIndex
+		n.commitIndex = n.lastIncludedIndex
 	}
 
 	return nil

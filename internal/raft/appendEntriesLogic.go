@@ -8,27 +8,39 @@ import (
 )
 
 func (node *RaftNode) handlePeerClientAppendEntries(peer *PeerClient) {
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-
 	node.mu.Lock()
+
+	nextIdx := node.nextIndex[peer.ID]
+
+	// If the required log is already compacted, send the snapshot instead
+	if nextIdx <= int(node.lastIncludedIndex) {
+		node.mu.Unlock()
+		node.sendInstallSnapshot(peer)
+		return
+	}
+
 	var prevLogIndex uint64 = 0
 	var prevLogTerm uint64 = 0
 
-	if node.nextIndex[peer.ID] > 1 {
-		prevLogIndex = uint64(node.nextIndex[peer.ID] - 1)
-		prevLogTerm = uint64(node.log[prevLogIndex-1].Term)
+	if nextIdx > 1 {
+		prevLogIndex = uint64(nextIdx - 1)
+		prevLogTerm = node.getLogTerm(prevLogIndex)
 	}
+
+	entries := node.getLogSlice(uint64(nextIdx))
 
 	appentEntriesRequest := &proto.AppendEntriesRequest{
 		Term:         node.currentTerm,
 		LeaderId:     node.id,
 		PrevLogIndex: prevLogIndex,
 		PrevLogTerm:  prevLogTerm,
-		Entries:      node.log[prevLogIndex:],
+		Entries:      entries,
 		LeaderCommit: node.commitIndex,
 	}
 	node.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
 
 	resp, err := peer.Client.AppendEntries(ctx, appentEntriesRequest)
 	if err != nil {
@@ -42,7 +54,7 @@ func (node *RaftNode) handlePeerClientAppendEntries(peer *PeerClient) {
 		node.role = Follower
 		node.currentTerm = resp.Term
 		node.votedFor = ""
-		_ = node.savePersistentState() // PERSIST: Term and VotedFor updated
+		_ = node.savePersistentState() // PERSIST
 		return
 	}
 
@@ -82,9 +94,7 @@ func (node *RaftNode) startAppenEntriesHeartBeat() {
 
 func (node *RaftNode) PollNodeRoleChangeToLeader() {
 	for {
-		select {
-		case <-node.leaderChan:
-			go node.startAppenEntriesHeartBeat()
-		}
+		<-node.leaderChan
+		go node.startAppenEntriesHeartBeat()
 	}
 }
